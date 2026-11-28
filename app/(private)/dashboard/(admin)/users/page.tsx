@@ -31,6 +31,7 @@ import {
   Eye,
   Banknote,
   AlertCircle,
+  Clock,
 } from 'lucide-react';
 import { Card, CardContent, CardHeader, CardTitle } from '@/components/ui/card';
 import AddUserForm from '@/components/forms/add-user-form';
@@ -62,6 +63,8 @@ import dayjs from 'dayjs';
 import UserDetailsView from '@/components/user-details-view';
 import Modal from '@/components/modal';
 import CreateUserPaymentForm from '@/components/forms/create-user-payment-form';
+import UserMonthlyModal from '@/components/daily-work/user-monthly-modal';
+import { getBusinessDate } from '@/utils/business-date';
 
 const getStatusBadge = (status: string) => {
   const variants = {
@@ -145,6 +148,8 @@ export default function UsersPage() {
   const [updateUser, setUpdateUser] = useState<UserType | null>(null);
   const [viewUserModal, setViewUserModal] = useState(false);
   const [viewUser, setViewUser] = useState<UserType | null>(null);
+  const [monthlyUserId, setMonthlyUserId] = useState<number | null>(null);
+  const currentBizMonth = getBusinessDate().month;
 
   const [params, setParams] = useState({
     search: searchParams.get('search') || '',
@@ -403,6 +408,12 @@ export default function UsersPage() {
                                   Details
                                 </DropdownMenuItem>
                                 <DropdownMenuItem
+                                  onClick={() => setMonthlyUserId(user.id)}
+                                >
+                                  <Clock className='mr-2 h-4 w-4' />
+                                  Monthly Hours
+                                </DropdownMenuItem>
+                                <DropdownMenuItem
                                   onClick={() => handleEditUser(user)}
                                 >
                                   <Edit className='mr-2 h-4 w-4' />
@@ -468,6 +479,12 @@ export default function UsersPage() {
                             >
                               <Eye className='mr-2 h-4 w-4' />
                               Details
+                            </DropdownMenuItem>
+                            <DropdownMenuItem
+                              onClick={() => setMonthlyUserId(user.id)}
+                            >
+                              <Clock className='mr-2 h-4 w-4' />
+                              Monthly Hours
                             </DropdownMenuItem>
                             <DropdownMenuItem
                               onClick={() => handleEditUser(user)}
@@ -613,6 +630,12 @@ export default function UsersPage() {
       >
         {viewUser && <UserDetailsView user={viewUser} />}
       </Modal>
+      <UserMonthlyModal
+        userId={monthlyUserId}
+        fromMonth={currentBizMonth}
+        toMonth={currentBizMonth}
+        onClose={() => setMonthlyUserId(null)}
+      />
       <ConfirmModal
         isOpen={confirmModal}
         setIsOpen={setConfirmModal}

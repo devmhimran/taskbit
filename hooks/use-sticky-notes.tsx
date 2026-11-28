@@ -19,6 +19,19 @@ import { stickyNoteActions } from '@/lib/sticky-note-store';
 
 export const STICKY_NOTES_QUERY_KEY = ['sticky-notes'] as const;
 
+function unwrapActionResult<T>(
+  res: { success: boolean; data?: T; message?: string } | undefined,
+  fallbackMsg: string
+): T {
+  if (!res) {
+    throw new Error('Server action out of sync. Please hard-refresh the page.');
+  }
+  if (!res.success || res.data === undefined) {
+    throw new Error(res.message || fallbackMsg);
+  }
+  return res.data;
+}
+
 type NotesQueryData = {
   data: StickyNoteDTO[];
   meta: { count: number; page: number; limit: number; totalPages: number };
@@ -37,10 +50,7 @@ export function useCreateStickyNote() {
   return useMutation({
     mutationFn: async (payload: CreateStickyNotePayload) => {
       const res = await createStickyNote(payload);
-      if (!res.success || !('data' in res) || !res.data) {
-        throw new Error(res.message || 'Failed to create sticky note');
-      }
-      return res.data;
+      return unwrapActionResult(res, 'Failed to create sticky note');
     },
     onSuccess: (created) => {
       queryClient.setQueryData<NotesQueryData>(STICKY_NOTES_QUERY_KEY, (old) => {
@@ -63,10 +73,7 @@ export function useUpdateStickyNote() {
   return useMutation({
     mutationFn: async (payload: UpdateStickyNotePayload) => {
       const res = await updateStickyNote(payload);
-      if (!res.success || !('data' in res) || !res.data) {
-        throw new Error(res.message || 'Failed to update sticky note');
-      }
-      return res.data;
+      return unwrapActionResult(res, 'Failed to update sticky note');
     },
     onMutate: async (vars) => {
       await queryClient.cancelQueries({ queryKey: STICKY_NOTES_QUERY_KEY });
@@ -111,6 +118,9 @@ export function useDeleteStickyNote() {
   return useMutation({
     mutationFn: async (id: number) => {
       const res = await deleteStickyNote(id);
+      if (!res) {
+        throw new Error('Server action out of sync. Please hard-refresh the page.');
+      }
       if (!res.success) {
         throw new Error(res.message || 'Failed to delete sticky note');
       }

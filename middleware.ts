@@ -5,6 +5,7 @@ const USER_ALLOWED_PATHS = [
   '/dashboard/my-tasks',
   '/dashboard/my-payments',
   '/dashboard/agenda',
+  '/dashboard/daily-work',
 ];
 
 const ADMIN_PATHS = [
@@ -18,11 +19,19 @@ const ADMIN_PATHS = [
   '/dashboard/agenda',
   '/dashboard/new-clients-tasks',
   '/dashboard/employee-of-the-month',
+  '/dashboard/attendance',
+  '/dashboard/monthly-summary',
 ];
 
 const CLIENT_PATHS = ['/dashboard/client-tasks'];
 const COMMON_PATHS = ['/dashboard/profile'];
-const CO_ADMIN_PATHS = ['/dashboard/tasks', '/dashboard/agenda'];
+const CO_ADMIN_PATHS = [
+  '/dashboard/tasks',
+  '/dashboard/agenda',
+  '/dashboard/daily-work',
+  '/dashboard/attendance',
+  '/dashboard/monthly-summary',
+];
 
 export default withAuth(
   function middleware(req) {
