@@ -9,6 +9,7 @@ import {
   LayoutDashboard,
   StickyNote,
 } from 'lucide-react';
+import { useEffect, useState } from 'react';
 import Link from 'next/link';
 import { usePathname } from 'next/navigation';
 
@@ -156,11 +157,35 @@ const MenuSkeleton = () => (
   </SidebarGroup>
 );
 
+const AGENDA_NEW_UNTIL = new Date('2026-12-03T18:51:14+06:00').getTime();
+
 export function AppSidebar() {
   const { data: session, status } = useSession();
   const userRole = session?.user?.role;
   const pathname = usePathname();
   const userEmail = session?.user?.email ?? '';
+  const [showAgendaNewBadge, setShowAgendaNewBadge] = useState(false);
+
+  useEffect(() => {
+    setShowAgendaNewBadge(Date.now() < AGENDA_NEW_UNTIL);
+  }, []);
+
+  const renderMenuItems = (items: typeof adminMenuItems) =>
+    items.map((item) => (
+      <SidebarMenuItem key={item.title}>
+        <SidebarMenuButton asChild isActive={pathname === item.url}>
+          <Link href={item.url}>
+            <item.icon />
+            <span>{item.title}</span>
+            {item.url === '/dashboard/agenda' && showAgendaNewBadge && (
+              <span className='ml-auto rounded-full bg-primary/15 px-1.5 py-0.5 text-[10px] font-medium leading-none text-primary group-data-[collapsible=icon]:hidden'>
+                New
+              </span>
+            )}
+          </Link>
+        </SidebarMenuButton>
+      </SidebarMenuItem>
+    ));
 
   const allowedFacebookEmails = new Set([
     'sajjadhossainnabil@gmail.com',
@@ -215,19 +240,7 @@ export function AppSidebar() {
                 <SidebarGroupLabel>Admin Panel</SidebarGroupLabel>
                 <SidebarGroupContent>
                   <SidebarMenu>
-                    {filteredAdminMenuItems.map((item) => (
-                      <SidebarMenuItem key={item.title}>
-                        <SidebarMenuButton
-                          asChild
-                          isActive={pathname === item.url}
-                        >
-                          <Link href={item.url}>
-                            <item.icon />
-                            <span>{item.title}</span>
-                          </Link>
-                        </SidebarMenuButton>
-                      </SidebarMenuItem>
-                    ))}
+                    {renderMenuItems(filteredAdminMenuItems)}
                   </SidebarMenu>
                 </SidebarGroupContent>
               </SidebarGroup>
@@ -236,21 +249,7 @@ export function AppSidebar() {
               <SidebarGroup>
                 <SidebarGroupLabel>Client Panel</SidebarGroupLabel>
                 <SidebarGroupContent>
-                  <SidebarMenu>
-                    {clientMenuItems.map((item) => (
-                      <SidebarMenuItem key={item.title}>
-                        <SidebarMenuButton
-                          asChild
-                          isActive={pathname === item.url}
-                        >
-                          <Link href={item.url}>
-                            <item.icon />
-                            <span>{item.title}</span>
-                          </Link>
-                        </SidebarMenuButton>
-                      </SidebarMenuItem>
-                    ))}
-                  </SidebarMenu>
+                  <SidebarMenu>{renderMenuItems(clientMenuItems)}</SidebarMenu>
                 </SidebarGroupContent>
               </SidebarGroup>
             )}
@@ -258,21 +257,7 @@ export function AppSidebar() {
               <SidebarGroup>
                 <SidebarGroupLabel>Co Admin Panel</SidebarGroupLabel>
                 <SidebarGroupContent>
-                  <SidebarMenu>
-                    {coAdminMenuItems.map((item) => (
-                      <SidebarMenuItem key={item.title}>
-                        <SidebarMenuButton
-                          asChild
-                          isActive={pathname === item.url}
-                        >
-                          <Link href={item.url}>
-                            <item.icon />
-                            <span>{item.title}</span>
-                          </Link>
-                        </SidebarMenuButton>
-                      </SidebarMenuItem>
-                    ))}
-                  </SidebarMenu>
+                  <SidebarMenu>{renderMenuItems(coAdminMenuItems)}</SidebarMenu>
                 </SidebarGroupContent>
               </SidebarGroup>
             )}
@@ -286,24 +271,13 @@ export function AppSidebar() {
                 </SidebarGroupLabel>
                 <SidebarGroupContent>
                   <SidebarMenu>
-                    {(userRole === 'ADMIN'
-                      ? userMenuItems.filter(
-                          (item) => item.url !== '/dashboard/agenda'
-                        )
-                      : userMenuItems
-                    ).map((item) => (
-                      <SidebarMenuItem key={item.title}>
-                        <SidebarMenuButton
-                          asChild
-                          isActive={pathname === item.url}
-                        >
-                          <Link href={item.url}>
-                            <item.icon />
-                            <span>{item.title}</span>
-                          </Link>
-                        </SidebarMenuButton>
-                      </SidebarMenuItem>
-                    ))}
+                    {renderMenuItems(
+                      userRole === 'ADMIN'
+                        ? userMenuItems.filter(
+                            (item) => item.url !== '/dashboard/agenda'
+                          )
+                        : userMenuItems
+                    )}
                   </SidebarMenu>
                 </SidebarGroupContent>
               </SidebarGroup>
