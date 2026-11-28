@@ -36,6 +36,8 @@ model User {
   createdClientTasks ClientTasks[] @relation("CreatedClientTasks")
   payments        Payment[] @relation("UserPayments")
   salaries        Salary[]  @relation("UserSalaries")
+  assignedStickyNotes StickyNoteAssignment[] @relation("UserStickyNoteAssignments")
+  createdStickyNotes  StickyNote[]           @relation("CreatedStickyNotes")
   isDeleted       Boolean   @default(false) @map("is_deleted")
 
   @@map("users")
@@ -288,4 +290,55 @@ model EmployeeOfMonth {
   @@unique([year, month])
   @@map("employee_of_months")
 }
+
+enum StickyNoteStatus {
+  TODO
+  IN_PROGRESS
+  DONE
+}
+
+enum StickyNoteColor {
+  YELLOW
+  PINK
+  BLUE
+  GREEN
+  PURPLE
+  ORANGE
+}
+
+model StickyNote {
+  id           Int                    @id @default(autoincrement())
+  title        String
+  description  Json
+  date         DateTime               @default(now())
+  color        StickyNoteColor        @default(YELLOW)
+  status       StickyNoteStatus       @default(TODO)
+  positionX    Float                  @default(80) @map("position_x")
+  positionY    Float                  @default(80) @map("position_y")
+  assignments  StickyNoteAssignment[] @relation("StickyNoteAssignments")
+  createdById  Int                    @map("created_by_id")
+  createdBy    User                   @relation("CreatedStickyNotes", fields: [createdById], references: [id], onDelete: Cascade)
+  isDeleted    Boolean                @default(false) @map("is_deleted")
+  createdAt    DateTime               @default(now()) @map("created_at")
+  updatedAt    DateTime               @updatedAt @map("updated_at")
+
+  @@index([date])
+  @@index([createdById])
+  @@map("sticky_notes")
+}
+
+model StickyNoteAssignment {
+  id           Int        @id @default(autoincrement())
+  stickyNoteId Int        @map("sticky_note_id")
+  userId       Int        @map("user_id")
+  assignedAt   DateTime   @default(now()) @map("assigned_at")
+
+  stickyNote StickyNote @relation("StickyNoteAssignments", fields: [stickyNoteId], references: [id], onDelete: Cascade)
+  user       User       @relation("UserStickyNoteAssignments", fields: [userId], references: [id], onDelete: Cascade)
+
+  @@unique([stickyNoteId, userId])
+  @@index([userId])
+  @@map("sticky_note_assignments")
+}
+
 

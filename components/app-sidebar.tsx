@@ -7,6 +7,7 @@ import {
   User,
   Banknote,
   LayoutDashboard,
+  StickyNote,
 } from 'lucide-react';
 import Link from 'next/link';
 import { usePathname } from 'next/navigation';
@@ -33,6 +34,11 @@ const adminMenuItems = [
     title: 'Dashboard',
     url: '/dashboard/dashboard',
     icon: LayoutDashboard,
+  },
+  {
+    title: 'Agenda Board',
+    url: '/dashboard/agenda',
+    icon: StickyNote,
   },
   {
     title: 'Tasks',
@@ -93,6 +99,11 @@ const adminMenuItems = [
 
 const userMenuItems = [
   {
+    title: 'Agenda Board',
+    url: '/dashboard/agenda',
+    icon: StickyNote,
+  },
+  {
     title: 'My Tasks',
     url: '/dashboard/my-tasks',
     icon: User,
@@ -113,6 +124,11 @@ const clientMenuItems = [
 ];
 
 const coAdminMenuItems = [
+  {
+    title: 'Agenda Board',
+    url: '/dashboard/agenda',
+    icon: StickyNote,
+  },
   {
     title: 'Tasks',
     url: '/dashboard/tasks',
@@ -270,7 +286,12 @@ export function AppSidebar() {
                 </SidebarGroupLabel>
                 <SidebarGroupContent>
                   <SidebarMenu>
-                    {userMenuItems.map((item) => (
+                    {(userRole === 'ADMIN'
+                      ? userMenuItems.filter(
+                          (item) => item.url !== '/dashboard/agenda'
+                        )
+                      : userMenuItems
+                    ).map((item) => (
                       <SidebarMenuItem key={item.title}>
                         <SidebarMenuButton
                           asChild
