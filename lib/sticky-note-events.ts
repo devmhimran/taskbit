@@ -14,6 +14,7 @@ export type StickyNoteEvent =
   | {
       type: 'sticky-note:deleted';
       id: number;
+      createdById: number;
       assignedToIds: number[];
     }
   | {

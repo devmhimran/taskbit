@@ -29,10 +29,14 @@ export function PinToCanvasOverlay({ onPin }: Props) {
 
   if (!pinningNoteId) return null;
 
+  const previewPos = cursor
+    ? clampToViewport(cursor.x - NOTE_WIDTH / 2, cursor.y - 24)
+    : null;
+
   return (
     <div
       role='dialog'
-      aria-label='Pin sticky note to canvas'
+      aria-label='Pin sticky note anywhere on screen'
       onMouseMove={(e) => setCursor({ x: e.clientX, y: e.clientY })}
       onClick={(e) => {
         const clamped = clampToViewport(
@@ -49,7 +53,7 @@ export function PinToCanvasOverlay({ onPin }: Props) {
         className='mx-auto mt-4 flex w-fit items-center gap-3 rounded-full bg-slate-900 px-4 py-2 text-sm text-white shadow-lg'
       >
         <MapPin className='h-4 w-4 text-amber-300' />
-        <span>Click anywhere on the window to pin note</span>
+        <span>Click anywhere on the screen to stick note</span>
         <Button
           type='button'
           size='sm'
@@ -61,16 +65,16 @@ export function PinToCanvasOverlay({ onPin }: Props) {
         </Button>
       </div>
 
-      {cursor && (
+      {previewPos && (
         <div
           aria-hidden
           style={{
-            left: Math.max(16, cursor.x - NOTE_WIDTH / 2),
-            top: Math.max(16, cursor.y - 24),
+            left: previewPos.x,
+            top: previewPos.y,
             width: NOTE_WIDTH,
             height: NOTE_HEIGHT,
           }}
-          className='pointer-events-none fixed rounded-sm border-2 border-dashed border-amber-400 bg-amber-100/60'
+          className='pointer-events-none fixed rounded-md border-2 border-dashed border-amber-400 bg-amber-100/60'
         />
       )}
     </div>

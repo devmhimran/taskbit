@@ -51,7 +51,7 @@ export default function DashboardLayout({
             </div>
           </div>
         </header>
-        <div className='flex flex-1 flex-col gap-4 md:p-4 p-3 bg-sidebar'>
+        <div className='flex flex-1 flex-col gap-4 bg-sidebar p-3 md:p-4'>
           {children}
         </div>
         <GlobalStickyNotesLayer />

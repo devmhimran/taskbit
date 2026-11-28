@@ -7,13 +7,13 @@ import { authOptions } from '@/app/api/auth/[...nextauth]/route';
 import { prisma } from '@/prisma/db';
 import { catchError } from '@/lib/utils';
 import { emitStickyNoteEvent } from '@/lib/sticky-note-events';
-import type {
-  CreateStickyNotePayload,
-  RichTextDoc,
-  StickyNoteColorValue,
-  StickyNoteDTO,
-  StickyNoteStatusValue,
-  UpdateStickyNotePayload,
+import {
+  getDeadlineUrgency,
+  type CreateStickyNotePayload,
+  type RichTextDoc,
+  type StickyNoteDTO,
+  type StickyNoteStatusValue,
+  type UpdateStickyNotePayload,
 } from '@/server/types/sticky-note-type';
 
 const richTextSchema = z.object({
@@ -26,24 +26,24 @@ const assignedIdsSchema = z.array(z.number().int().positive()).max(100);
 const createStickyNoteSchema = z.object({
   title: z.string().trim().min(1, 'Title is required').max(140),
   description: richTextSchema.default({ type: 'doc', text: '' }),
-  date: z.coerce.date().default(() => new Date()),
+  deadline: z.coerce.date().default(() => new Date()),
   assignedToIds: assignedIdsSchema.default([]),
-  color: z.nativeEnum(StickyNoteColor).default(StickyNoteColor.YELLOW),
   status: z.nativeEnum(StickyNoteStatus).default(StickyNoteStatus.TODO),
+  isPinned: z.boolean().default(true),
   positionX: z.number().finite().min(0).max(10000).default(80),
   positionY: z.number().finite().min(0).max(10000).default(80),
 });
 
-// Strict whitelist of creator-editable fields
+// Strict whitelist of creator-editable fields (color is derived from deadline)
 const updateStickyNoteSchema = z
   .object({
     id: z.number().int().positive(),
     title: z.string().trim().min(1, 'Title is required').max(140).optional(),
     description: richTextSchema.optional(),
-    date: z.coerce.date().optional(),
+    deadline: z.coerce.date().optional(),
     assignedToIds: assignedIdsSchema.optional(),
-    color: z.nativeEnum(StickyNoteColor).optional(),
     status: z.nativeEnum(StickyNoteStatus).optional(),
+    isPinned: z.boolean().optional(),
     positionX: z.number().finite().min(0).max(10000).optional(),
     positionY: z.number().finite().min(0).max(10000).optional(),
   })
@@ -63,6 +63,7 @@ type StickyNoteRecord = Prisma.StickyNoteGetPayload<{ include: typeof noteInclud
 
 function serializeStickyNote(note: StickyNoteRecord): StickyNoteDTO {
   const rawDesc = note.description as Partial<RichTextDoc> & Record<string, unknown>;
+  const urgency = getDeadlineUrgency(note.deadline);
   return {
     id: note.id,
     title: note.title,
@@ -70,9 +71,10 @@ function serializeStickyNote(note: StickyNoteRecord): StickyNoteDTO {
       type: 'doc',
       text: typeof rawDesc?.text === 'string' ? rawDesc.text : '',
     },
-    date: note.date.toISOString(),
-    color: note.color as StickyNoteColorValue,
+    deadline: note.deadline.toISOString(),
+    color: urgency.color,
     status: note.status as StickyNoteStatusValue,
+    isPinned: note.isPinned,
     positionX: note.positionX,
     positionY: note.positionY,
     assignees: note.assignments.map((a) => ({
@@ -127,24 +129,20 @@ async function assertAssigneesActive(rawIds: number[]): Promise<number[]> {
   return uniqueIds;
 }
 
+// Strict visibility: ONLY creator or assigned users can read a sticky note
 export async function fetchStickyNotes() {
   const actor = await getAuthenticatedActor();
-  const isAdmin = actor.role === 'ADMIN';
 
   const notes = await prisma.stickyNote.findMany({
     where: {
       isDeleted: false,
-      ...(isAdmin
-        ? {}
-        : {
-            OR: [
-              { createdById: actor.id },
-              { assignments: { some: { userId: actor.id } } },
-            ],
-          }),
+      OR: [
+        { createdById: actor.id },
+        { assignments: { some: { userId: actor.id } } },
+      ],
     },
     include: noteInclude,
-    orderBy: [{ date: 'asc' }, { createdAt: 'desc' }],
+    orderBy: [{ deadline: 'desc' }, { createdAt: 'desc' }],
   });
 
   const data = notes.map(serializeStickyNote);
@@ -170,16 +168,24 @@ export async function createStickyNote(input: CreateStickyNotePayload) {
     if (!parsed.success) {
       throw new Error(parsed.error.issues[0]?.message || 'Validation failed');
     }
+    if (parsed.data.deadline.getTime() <= Date.now()) {
+      throw new Error('Deadline must be in the future (greater than current time).');
+    }
 
     const uniqueAssigneeIds = await assertAssigneesActive(parsed.data.assignedToIds);
+    const urgency = getDeadlineUrgency(parsed.data.deadline);
+    const derivedColor = urgency.color as StickyNoteColor;
+    // Expired notes (0 time left) are list-only (never sticky on screen)
+    const effectiveIsPinned = urgency.isEditable ? parsed.data.isPinned : false;
 
     const created = await prisma.stickyNote.create({
       data: {
         title: parsed.data.title,
         description: parsed.data.description as Prisma.InputJsonValue,
-        date: parsed.data.date,
-        color: parsed.data.color,
+        deadline: parsed.data.deadline,
+        color: derivedColor,
         status: parsed.data.status,
+        isPinned: effectiveIsPinned,
         positionX: parsed.data.positionX,
         positionY: parsed.data.positionY,
         createdById: actor.id,
@@ -236,6 +242,7 @@ export async function updateStickyNote(input: UpdateStickyNotePayload) {
       select: {
         id: true,
         createdById: true,
+        deadline: true,
         assignments: { select: { userId: true } },
       },
     });
@@ -246,9 +253,26 @@ export async function updateStickyNote(input: UpdateStickyNotePayload) {
       throw new Error('Forbidden: only the creator can edit this sticky note.');
     }
 
+    if (!getDeadlineUrgency(existing.deadline).isEditable) {
+      throw new Error(
+        'Locked: expired sticky notes (0 time left) are list-only and cannot be edited or pinned.'
+      );
+    }
+
+    if (
+      fields.deadline !== undefined &&
+      fields.deadline.getTime() <= Date.now()
+    ) {
+      throw new Error('Deadline must be in the future (greater than current time).');
+    }
+
     const nextAssigneeIds =
       assignedToIds !== undefined ? await assertAssigneesActive(assignedToIds) : undefined;
     const prevAssigneeIds = existing.assignments.map((a) => a.userId);
+    const nextColor =
+      fields.deadline !== undefined
+        ? (getDeadlineUrgency(fields.deadline).color as StickyNoteColor)
+        : undefined;
 
     const updated = await prisma.stickyNote.update({
       where: { id },
@@ -257,9 +281,10 @@ export async function updateStickyNote(input: UpdateStickyNotePayload) {
         ...(fields.description !== undefined
           ? { description: fields.description as Prisma.InputJsonValue }
           : {}),
-        ...(fields.date !== undefined ? { date: fields.date } : {}),
-        ...(fields.color !== undefined ? { color: fields.color } : {}),
+        ...(fields.deadline !== undefined ? { deadline: fields.deadline } : {}),
+        ...(nextColor !== undefined ? { color: nextColor } : {}),
         ...(fields.status !== undefined ? { status: fields.status } : {}),
+        ...(fields.isPinned !== undefined ? { isPinned: fields.isPinned } : {}),
         ...(fields.positionX !== undefined ? { positionX: fields.positionX } : {}),
         ...(fields.positionY !== undefined ? { positionY: fields.positionY } : {}),
         ...(nextAssigneeIds !== undefined
@@ -314,6 +339,7 @@ export async function deleteStickyNote(id: number) {
       select: {
         id: true,
         createdById: true,
+        deadline: true,
         assignments: { select: { userId: true } },
       },
     });
@@ -322,6 +348,11 @@ export async function deleteStickyNote(id: number) {
     }
     if (existing.createdById !== actor.id) {
       throw new Error('Forbidden: only the creator can delete this sticky note.');
+    }
+    if (!getDeadlineUrgency(existing.deadline).isEditable) {
+      throw new Error(
+        'Locked: expired sticky notes (0 time left) cannot be deleted.'
+      );
     }
 
     await prisma.stickyNote.update({
@@ -332,6 +363,7 @@ export async function deleteStickyNote(id: number) {
     emitStickyNoteEvent({
       type: 'sticky-note:deleted',
       id: existing.id,
+      createdById: existing.createdById,
       assignedToIds: existing.assignments.map((a) => a.userId),
     });
 
