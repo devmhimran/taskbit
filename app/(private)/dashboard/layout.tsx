@@ -11,6 +11,10 @@ import {
 import { Separator } from '@/components/ui/separator';
 import { ThemeToggle } from '@/components/theme-toggle';
 import HeaderGiftBox from '@/components/header-gift-box';
+import {
+  GlobalStickyNotesHeaderControl,
+  GlobalStickyNotesLayer,
+} from '@/components/sticky-notes/GlobalStickyNotes';
 import { signOut, useSession } from 'next-auth/react';
 import { useUserProfile } from '@/hooks/use-user';
 import { useEffect } from 'react';
@@ -41,6 +45,7 @@ export default function DashboardLayout({
           <h1 className='text-lg font-semibold'>Taskbit</h1>
           <div className='ml-auto'>
             <div className='flex items-center gap-2'>
+              <GlobalStickyNotesHeaderControl />
               <HeaderGiftBox />
               <ThemeToggle />
             </div>
@@ -49,6 +54,7 @@ export default function DashboardLayout({
         <div className='flex flex-1 flex-col gap-4 md:p-4 p-3 bg-sidebar'>
           {children}
         </div>
+        <GlobalStickyNotesLayer />
       </SidebarInset>
     </SidebarProvider>
   );

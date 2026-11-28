@@ -1,7 +1,11 @@
 import { withAuth } from 'next-auth/middleware';
 import { NextResponse } from 'next/server';
 
-const USER_ALLOWED_PATHS = ['/dashboard/my-tasks', '/dashboard/my-payments'];
+const USER_ALLOWED_PATHS = [
+  '/dashboard/my-tasks',
+  '/dashboard/my-payments',
+  '/dashboard/agenda',
+];
 
 const ADMIN_PATHS = [
   '/dashboard/payments',
@@ -11,13 +15,14 @@ const ADMIN_PATHS = [
   '/dashboard/users',
   '/dashboard/clients',
   '/dashboard/dashboard',
+  '/dashboard/agenda',
   '/dashboard/new-clients-tasks',
   '/dashboard/employee-of-the-month',
 ];
 
 const CLIENT_PATHS = ['/dashboard/client-tasks'];
 const COMMON_PATHS = ['/dashboard/profile'];
-const CO_ADMIN_PATHS = ['/dashboard/tasks'];
+const CO_ADMIN_PATHS = ['/dashboard/tasks', '/dashboard/agenda'];
 
 export default withAuth(
   function middleware(req) {
