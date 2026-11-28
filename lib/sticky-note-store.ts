@@ -8,23 +8,27 @@ interface OptimisticPos {
   updatedAt: number;
 }
 
+export type StickyNoteModalMode = 'view' | 'edit' | 'create' | null;
+
 export interface StickyNoteStoreState {
   selectedNoteId: number | null;
-  isCreateOpen: boolean;
+  modalMode: StickyNoteModalMode;
   pinningNoteId: number | null;
   sidebarOpen: boolean;
   showFloatingNotes: boolean;
+  mobileSheetOpen: boolean;
+  focusOrder: number[];
   optimisticPositions: Record<number, OptimisticPos>;
 }
 
-const STORAGE_KEY = 'taskbit:showFloatingNotes';
-
 let state: StickyNoteStoreState = {
   selectedNoteId: null,
-  isCreateOpen: false,
+  modalMode: null,
   pinningNoteId: null,
   sidebarOpen: true,
   showFloatingNotes: true,
+  mobileSheetOpen: false,
+  focusOrder: [],
   optimisticPositions: {},
 };
 
@@ -36,12 +40,22 @@ function setState(updater: (prev: StickyNoteStoreState) => StickyNoteStoreState)
 }
 
 export const stickyNoteActions = {
-  setSelectedNoteId: (id: number | null) =>
-    setState((s) => ({ ...s, selectedNoteId: id })),
-  setCreateOpen: (open: boolean) =>
-    setState((s) => ({ ...s, isCreateOpen: open })),
+  openViewNote: (id: number) =>
+    setState((s) => ({ ...s, selectedNoteId: id, modalMode: 'view' })),
+  openEditNote: (id: number) =>
+    setState((s) => ({ ...s, selectedNoteId: id, modalMode: 'edit' })),
+  openCreateNote: () =>
+    setState((s) => ({ ...s, selectedNoteId: null, modalMode: 'create' })),
+  closeModal: () =>
+    setState((s) => ({ ...s, selectedNoteId: null, modalMode: null })),
   startPinning: (noteId: number) =>
-    setState((s) => ({ ...s, pinningNoteId: noteId, selectedNoteId: null })),
+    setState((s) => ({
+      ...s,
+      pinningNoteId: noteId,
+      selectedNoteId: null,
+      modalMode: null,
+      showFloatingNotes: true,
+    })),
   cancelPinning: () =>
     setState((s) => ({ ...s, pinningNoteId: null })),
   toggleSidebar: () =>
@@ -49,12 +63,18 @@ export const stickyNoteActions = {
   setShowFloatingNotes: (show: boolean) =>
     setState((s) => ({ ...s, showFloatingNotes: show })),
   toggleFloatingNotes: () =>
+    setState((s) => ({ ...s, showFloatingNotes: !s.showFloatingNotes })),
+  setMobileSheetOpen: (open: boolean) =>
+    setState((s) => ({ ...s, mobileSheetOpen: open })),
+  toggleMobileSheet: () =>
+    setState((s) => ({ ...s, mobileSheetOpen: !s.mobileSheetOpen })),
+  bringToFront: (id: number) =>
     setState((s) => {
-      const next = !s.showFloatingNotes;
-      if (typeof window !== 'undefined') {
-        window.localStorage.setItem(STORAGE_KEY, String(next));
-      }
-      return { ...s, showFloatingNotes: next };
+      if (s.focusOrder[s.focusOrder.length - 1] === id) return s;
+      return {
+        ...s,
+        focusOrder: [...s.focusOrder.filter((item) => item !== id), id],
+      };
     }),
   setOptimisticPosition: (id: number, x: number, y: number) =>
     setState((s) => ({
@@ -78,7 +98,7 @@ export const stickyNoteActions = {
     }),
 };
 
-// ponytail: 50-line external store replaces zustand dependency without altering state semantics
+// ponytail: lightweight external store replaces zustand dependency without altering state semantics
 export function useStickyNoteStore() {
   const snapshot = useSyncExternalStore(
     (listener) => {

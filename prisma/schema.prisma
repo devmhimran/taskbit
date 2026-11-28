@@ -298,21 +298,20 @@ enum StickyNoteStatus {
 }
 
 enum StickyNoteColor {
-  YELLOW
-  PINK
   BLUE
   GREEN
-  PURPLE
-  ORANGE
+  YELLOW
+  RED
 }
 
 model StickyNote {
   id           Int                    @id @default(autoincrement())
   title        String
   description  Json
-  date         DateTime               @default(now())
-  color        StickyNoteColor        @default(YELLOW)
+  deadline     DateTime               @default(now())
+  color        StickyNoteColor        @default(BLUE)
   status       StickyNoteStatus       @default(TODO)
+  isPinned     Boolean                @default(true) @map("is_pinned")
   positionX    Float                  @default(80) @map("position_x")
   positionY    Float                  @default(80) @map("position_y")
   assignments  StickyNoteAssignment[] @relation("StickyNoteAssignments")
@@ -322,7 +321,7 @@ model StickyNote {
   createdAt    DateTime               @default(now()) @map("created_at")
   updatedAt    DateTime               @updatedAt @map("updated_at")
 
-  @@index([date])
+  @@index([deadline])
   @@index([createdById])
   @@map("sticky_notes")
 }

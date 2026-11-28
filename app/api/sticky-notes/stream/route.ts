@@ -14,13 +14,12 @@ export async function GET(req: Request) {
 
   const user = await prisma.user.findUnique({
     where: { id: userId },
-    select: { id: true, role: true, status: true, isDeleted: true },
+    select: { id: true, status: true, isDeleted: true },
   });
   if (!user || user.isDeleted || user.status !== 'ACTIVE') {
     return new Response('Forbidden', { status: 403 });
   }
 
-  const isAdmin = user.role === 'ADMIN';
   const encoder = new TextEncoder();
 
   const stream = new ReadableStream({
@@ -29,13 +28,10 @@ export async function GET(req: Request) {
         controller.enqueue(encoder.encode(`data: ${JSON.stringify(payload)}\n\n`));
       };
 
+      // Strict visibility: ONLY creator or assigned users receive SSE updates
       const handler = (event: StickyNoteEvent) => {
         if (event.type === 'sticky-note:assigned') {
           if (event.assignedToId === user.id) send(event);
-          return;
-        }
-        if (isAdmin) {
-          send(event);
           return;
         }
         if (event.type === 'sticky-note:created') {
@@ -50,12 +46,13 @@ export async function GET(req: Request) {
             send({
               type: 'sticky-note:deleted',
               id: event.note.id,
+              createdById: event.note.createdById,
               assignedToIds: [user.id],
             });
           }
         } else if (
           event.type === 'sticky-note:deleted' &&
-          event.assignedToIds.includes(user.id)
+          (event.createdById === user.id || event.assignedToIds.includes(user.id))
         ) {
           send(event);
         }
