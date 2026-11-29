@@ -239,6 +239,16 @@ export async function recomputeMonthlySummaryTx(
   });
 }
 
+export function assertOfficeWindowOpen(isWindowOpen: boolean) {
+  if (!isWindowOpen) {
+    throw new ApiHttpError(
+      409,
+      'WINDOW_CLOSED',
+      'Office window is closed. Work logs are open from 6:00 PM to 2:00 AM (Asia/Dhaka).'
+    );
+  }
+}
+
 export function validateCreateLimits(params: {
   existingSubmissionCount: number;
   existingTotalHours: number;

@@ -3,6 +3,7 @@ import {
   HOUR_STEP,
   MAX_DAILY_HOURS,
   MAX_ENTRIES_PER_SUBMISSION,
+  MAX_SUBMISSIONS_PER_DAY,
 } from '../../utils/business-date';
 
 export const dailyEntrySchema = z.object({
@@ -43,7 +44,7 @@ export const createDailyUpdateSchema = z.object({
 });
 
 export const editDailyUpdateSchema = z.object({
-  submissionNo: z.number().int().min(1).max(2),
+  submissionNo: z.number().int().min(1).max(MAX_SUBMISSIONS_PER_DAY),
   entries: z
     .array(dailyEntrySchema)
     .min(1, 'At least 1 entry is required')
@@ -53,7 +54,7 @@ export const editDailyUpdateSchema = z.object({
     ),
 });
 
-export const updateAttendanceLeaveSchema = z.object({
+const leaveFlagFields = z.object({
   isHalfLeave: z.boolean(),
   isSickLeave: z.boolean(),
   isOtherLeave: z.boolean(),
@@ -65,14 +66,26 @@ export const updateAttendanceLeaveSchema = z.object({
     .nullable(),
 });
 
-export const markAttendanceLeaveSchema = updateAttendanceLeaveSchema
+const countLeaveFlags = (data: {
+  isHalfLeave: boolean;
+  isSickLeave: boolean;
+  isOtherLeave: boolean;
+}) =>
+  Number(data.isHalfLeave) + Number(data.isSickLeave) + Number(data.isOtherLeave);
+
+export const updateAttendanceLeaveSchema = leaveFlagFields.refine(
+  (data) => countLeaveFlags(data) <= 1,
+  'Only one leave type can be selected'
+);
+
+export const markAttendanceLeaveSchema = leaveFlagFields
   .extend({
     userId: z.number().int().positive(),
     businessDate: z.string().regex(/^\d{4}-\d{2}-\d{2}$/, 'Invalid date'),
   })
   .refine(
-    (data) => data.isHalfLeave || data.isSickLeave || data.isOtherLeave,
-    'Select at least one leave option'
+    (data) => countLeaveFlags(data) === 1,
+    'Select exactly one leave option'
   );
 
 export const attendanceQuerySchema = z.object({

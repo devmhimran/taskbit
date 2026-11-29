@@ -34,6 +34,7 @@ export interface DailyUpdateDto {
 
 export interface TodayDailyWorkResponse {
   businessDate: string;
+  isWindowOpen: boolean;
   submissionsUsed: number;
   maxSubmissions: number;
   editsUsed: number;

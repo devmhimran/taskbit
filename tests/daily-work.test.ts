@@ -5,37 +5,44 @@ import {
   assertEditLimits,
   computeDayLeaveBreakdown,
   computeMonthlySummaryStats,
+  formatOfficeWindowRange,
   getBusinessDate,
 } from '../utils/business-date';
 import {
   attendanceQuerySchema,
   createDailyUpdateSchema,
+  markAttendanceLeaveSchema,
+  updateAttendanceLeaveSchema,
 } from '../lib/validations/daily-update';
 
-test('getBusinessDate maps 6pm-2am Asia/Dhaka shift to business date', () => {
-  assert.equal(
-    getBusinessDate(new Date('2026-11-28T18:00:00+06:00')).businessDate,
-    '2026-11-28'
+test('getBusinessDate maps 6pm-2am Asia/Dhaka shift and enforces window open/closed', () => {
+  assert.deepEqual(
+    getBusinessDate(new Date('2026-11-28T17:59:00+06:00')),
+    { businessDate: '2026-11-28', month: '2026-11', isWindowOpen: false }
   );
-  assert.equal(
-    getBusinessDate(new Date('2026-11-28T23:59:00+06:00')).businessDate,
-    '2026-11-28'
+  assert.deepEqual(
+    getBusinessDate(new Date('2026-11-28T18:00:00+06:00')),
+    { businessDate: '2026-11-28', month: '2026-11', isWindowOpen: true }
   );
-  assert.equal(
-    getBusinessDate(new Date('2026-11-29T00:30:00+06:00')).businessDate,
-    '2026-11-28'
+  assert.deepEqual(
+    getBusinessDate(new Date('2026-11-28T23:59:00+06:00')),
+    { businessDate: '2026-11-28', month: '2026-11', isWindowOpen: true }
   );
-  assert.equal(
-    getBusinessDate(new Date('2026-11-29T01:59:00+06:00')).businessDate,
-    '2026-11-28'
+  assert.deepEqual(
+    getBusinessDate(new Date('2026-11-29T00:30:00+06:00')),
+    { businessDate: '2026-11-28', month: '2026-11', isWindowOpen: true }
   );
-  assert.equal(
-    getBusinessDate(new Date('2026-11-29T02:00:00+06:00')).businessDate,
-    '2026-11-28'
+  assert.deepEqual(
+    getBusinessDate(new Date('2026-11-29T01:59:00+06:00')),
+    { businessDate: '2026-11-28', month: '2026-11', isWindowOpen: true }
   );
-  assert.equal(
-    getBusinessDate(new Date('2026-11-29T02:01:00+06:00')).businessDate,
-    '2026-11-29'
+  assert.deepEqual(
+    getBusinessDate(new Date('2026-11-29T02:00:00+06:00')),
+    { businessDate: '2026-11-28', month: '2026-11', isWindowOpen: true }
+  );
+  assert.deepEqual(
+    getBusinessDate(new Date('2026-11-29T02:01:00+06:00')),
+    { businessDate: '2026-11-29', month: '2026-11', isWindowOpen: false }
   );
 });
 
@@ -86,17 +93,17 @@ test('createDailyUpdateSchema allows repeatable entries, enforces 0.5 step and <
 test('submission, edit, and 8h caps enforce limits cleanly', () => {
   assert.deepEqual(
     assertCreateLimits({
-      existingSubmissionCount: 1,
-      existingTotalHours: 4,
-      newEntriesHours: 4,
+      existingSubmissionCount: 0,
+      existingTotalHours: 0,
+      newEntriesHours: 7,
     }),
-    { ok: true, nextTotal: 8 }
+    { ok: true, nextTotal: 7 }
   );
 
   assert.equal(
     assertCreateLimits({
-      existingSubmissionCount: 2,
-      existingTotalHours: 4,
+      existingSubmissionCount: 1,
+      existingTotalHours: 7,
       newEntriesHours: 1,
     }).ok,
     false
@@ -104,9 +111,9 @@ test('submission, edit, and 8h caps enforce limits cleanly', () => {
 
   assert.equal(
     assertCreateLimits({
-      existingSubmissionCount: 1,
-      existingTotalHours: 5,
-      newEntriesHours: 4,
+      existingSubmissionCount: 0,
+      existingTotalHours: 0,
+      newEntriesHours: 9,
     }).ok,
     false
   );
@@ -114,10 +121,15 @@ test('submission, edit, and 8h caps enforce limits cleanly', () => {
   assert.equal(
     assertEditLimits({
       existingEditCount: 2,
-      otherSubmissionsHours: 4,
+      otherSubmissionsHours: 0,
       editedEntriesHours: 4,
     }).ok,
     false
+  );
+
+  assert.equal(
+    formatOfficeWindowRange('2026-11-29'),
+    '29 Nov 2026, 6:00 PM – 30 Nov 2026, 2:00 AM (Asia/Dhaka)'
   );
 });
 
@@ -186,4 +198,61 @@ test('attendanceQuerySchema parses pagination and defaults', () => {
   assert.equal(parsed.page, 2);
   assert.equal(parsed.limit, 10);
   assert.equal(parsed.search, 'ayesha');
+});
+
+test('leave schemas enforce single-select flags', () => {
+  assert.equal(
+    updateAttendanceLeaveSchema.safeParse({
+      isHalfLeave: false,
+      isSickLeave: false,
+      isOtherLeave: false,
+    }).success,
+    true
+  );
+  assert.equal(
+    updateAttendanceLeaveSchema.safeParse({
+      isHalfLeave: false,
+      isSickLeave: true,
+      isOtherLeave: false,
+    }).success,
+    true
+  );
+  assert.equal(
+    updateAttendanceLeaveSchema.safeParse({
+      isHalfLeave: true,
+      isSickLeave: true,
+      isOtherLeave: false,
+    }).success,
+    false
+  );
+  assert.equal(
+    markAttendanceLeaveSchema.safeParse({
+      userId: 1,
+      businessDate: '2026-11-29',
+      isHalfLeave: false,
+      isSickLeave: false,
+      isOtherLeave: false,
+    }).success,
+    false
+  );
+  assert.equal(
+    markAttendanceLeaveSchema.safeParse({
+      userId: 1,
+      businessDate: '2026-11-29',
+      isHalfLeave: false,
+      isSickLeave: true,
+      isOtherLeave: true,
+    }).success,
+    false
+  );
+  assert.equal(
+    markAttendanceLeaveSchema.safeParse({
+      userId: 1,
+      businessDate: '2026-11-29',
+      isHalfLeave: true,
+      isSickLeave: false,
+      isOtherLeave: false,
+    }).success,
+    true
+  );
 });

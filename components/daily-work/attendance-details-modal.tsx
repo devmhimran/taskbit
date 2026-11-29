@@ -20,9 +20,9 @@ import {
 import { useIsMobile } from '@/components/ui/use-mobile';
 import { Badge } from '@/components/ui/badge';
 import { Button } from '@/components/ui/button';
-import { Checkbox } from '@/components/ui/checkbox';
 import { Input } from '@/components/ui/input';
 import { Label } from '@/components/ui/label';
+import { RadioGroup, RadioGroupItem } from '@/components/ui/radio-group';
 import { Skeleton } from '@/components/ui/skeleton';
 import {
   useAttendanceDetails,
@@ -32,6 +32,9 @@ import {
   computeDayLeaveBreakdown,
   formatDisplayBusinessDate,
   formatOfficeDateTime,
+  leaveFlagsFromType,
+  type LeaveType,
+  leaveTypeFromFlags,
   MAX_DAILY_HOURS,
 } from '@/utils/business-date';
 
@@ -51,27 +54,24 @@ export default function AttendanceDetailsModal({
 
   const detail = data?.data;
 
-  const [isHalfLeave, setIsHalfLeave] = useState(false);
-  const [isSickLeave, setIsSickLeave] = useState(false);
-  const [isOtherLeave, setIsOtherLeave] = useState(false);
+  const [leaveType, setLeaveType] = useState<LeaveType>('none');
   const [leaveNote, setLeaveNote] = useState('');
+  const isFullHours = (detail?.totalHours ?? 0) >= MAX_DAILY_HOURS;
 
   useEffect(() => {
     if (!detail) return;
-    setIsHalfLeave(detail.isHalfLeave);
-    setIsSickLeave(detail.isSickLeave);
-    setIsOtherLeave(detail.isOtherLeave);
+    setLeaveType(
+      detail.totalHours >= MAX_DAILY_HOURS ? 'none' : leaveTypeFromFlags(detail)
+    );
     setLeaveNote(detail.leaveNote ?? '');
   }, [detail]);
 
   const handleSaveLeave = async () => {
-    if (!detail) return;
+    if (!detail || isFullHours) return;
     try {
       await updateLeave.mutateAsync({
         id: detail.id,
-        isHalfLeave,
-        isSickLeave,
-        isOtherLeave,
+        ...leaveFlagsFromType(leaveType),
         leaveNote: leaveNote.trim() || null,
       });
       toast.success('Attendance status updated.');
@@ -83,9 +83,7 @@ export default function AttendanceDetailsModal({
   const leavePreview = detail
     ? computeDayLeaveBreakdown({
         totalHours: detail.totalHours,
-        isHalfLeave,
-        isSickLeave,
-        isOtherLeave,
+        ...leaveFlagsFromType(leaveType),
       })
     : null;
 
@@ -181,36 +179,49 @@ export default function AttendanceDetailsModal({
       <div className='rounded-lg border p-3 space-y-3'>
         <div className='flex items-center justify-between'>
           <p className='text-sm font-semibold'>Leave / Attendance Flags</p>
-          {leavePreview && leavePreview.missingHours > 0 && (
+          {isFullHours ? (
             <span className='text-xs text-muted-foreground'>
-              Missing: {leavePreview.missingHours} hrs
+              Full {MAX_DAILY_HOURS} hrs logged
             </span>
+          ) : (
+            leavePreview &&
+            leavePreview.missingHours > 0 && (
+              <span className='text-xs text-muted-foreground'>
+                Missing: {leavePreview.missingHours} hrs
+              </span>
+            )
           )}
         </div>
 
-        <div className='grid grid-cols-1 gap-2.5 sm:grid-cols-3'>
-          <label className='flex min-h-[44px] items-center gap-2 rounded-md border px-3 cursor-pointer'>
-            <Checkbox
-              checked={isHalfLeave}
-              onCheckedChange={(v) => setIsHalfLeave(Boolean(v))}
-            />
-            <span className='text-sm'>Half Leave</span>
-          </label>
-          <label className='flex min-h-[44px] items-center gap-2 rounded-md border px-3 cursor-pointer'>
-            <Checkbox
-              checked={isSickLeave}
-              onCheckedChange={(v) => setIsSickLeave(Boolean(v))}
-            />
-            <span className='text-sm'>Sick Leave</span>
-          </label>
-          <label className='flex min-h-[44px] items-center gap-2 rounded-md border px-3 cursor-pointer'>
-            <Checkbox
-              checked={isOtherLeave}
-              onCheckedChange={(v) => setIsOtherLeave(Boolean(v))}
-            />
-            <span className='text-sm'>Other Leave</span>
-          </label>
-        </div>
+        <RadioGroup
+          value={isFullHours ? 'none' : leaveType}
+          onValueChange={(v) => setLeaveType(v as LeaveType)}
+          disabled={isFullHours}
+          className='grid grid-cols-2 gap-2.5'
+        >
+          {[
+            { value: 'none', label: 'No Leave' },
+            { value: 'half', label: 'Half Leave' },
+            { value: 'sick', label: 'Sick Leave' },
+            { value: 'other', label: 'Other Leave' },
+          ].map((opt) => (
+            <label
+              key={opt.value}
+              htmlFor={`detail-leave-${opt.value}`}
+              className={`flex min-h-[44px] items-center gap-2 rounded-md border px-3 ${
+                isFullHours
+                  ? 'cursor-not-allowed opacity-50'
+                  : 'cursor-pointer'
+              }`}
+            >
+              <RadioGroupItem
+                id={`detail-leave-${opt.value}`}
+                value={opt.value}
+              />
+              <span className='text-sm'>{opt.label}</span>
+            </label>
+          ))}
+        </RadioGroup>
 
         <div className='space-y-1'>
           <Label htmlFor='leave-note-input' className='text-xs'>
@@ -221,6 +232,7 @@ export default function AttendanceDetailsModal({
             placeholder='e.g. Half day medical leave'
             value={leaveNote}
             onChange={(e) => setLeaveNote(e.target.value)}
+            disabled={isFullHours}
             maxLength={250}
             className='min-h-[44px]'
           />
@@ -229,7 +241,7 @@ export default function AttendanceDetailsModal({
         <Button
           type='button'
           onClick={handleSaveLeave}
-          disabled={updateLeave.isPending}
+          disabled={isFullHours || updateLeave.isPending}
           className='min-h-[44px] w-full sm:w-auto'
         >
           {updateLeave.isPending && (

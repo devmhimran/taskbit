@@ -3,6 +3,7 @@ import { prisma } from '@/prisma/db';
 import {
   apiErrorResponse,
   ApiHttpError,
+  assertOfficeWindowOpen,
   DAILY_UPDATE_WITH_ENTRIES_SELECT,
   recomputeMonthlySummaryTx,
   requireActiveSessionUser,
@@ -31,7 +32,8 @@ export async function POST(req: NextRequest) {
     }
 
     const { businessDate: clientDate, entries } = parsed.data;
-    const { businessDate: serverDate, month } = getBusinessDate();
+    const { businessDate: serverDate, month, isWindowOpen } = getBusinessDate();
+    assertOfficeWindowOpen(isWindowOpen);
 
     if (clientDate !== serverDate) {
       throw new ApiHttpError(

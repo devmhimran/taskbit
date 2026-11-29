@@ -17,7 +17,7 @@ import {
 export async function GET() {
   try {
     const user = await requireActiveSessionUser();
-    const { businessDate } = getBusinessDate();
+    const { businessDate, isWindowOpen } = getBusinessDate();
     const bizDateUtc = parseBusinessDateToUtcDate(businessDate);
 
     const update = await prisma.dailyUpdate.findUnique({
@@ -29,6 +29,7 @@ export async function GET() {
 
     return NextResponse.json({
       businessDate,
+      isWindowOpen,
       submissionsUsed: update?.submissionCount ?? 0,
       maxSubmissions: MAX_SUBMISSIONS_PER_DAY,
       editsUsed: update?.editCount ?? 0,

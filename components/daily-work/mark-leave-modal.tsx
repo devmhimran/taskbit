@@ -26,13 +26,14 @@ import {
 } from '@/components/ui/select';
 import { useIsMobile } from '@/components/ui/use-mobile';
 import { Button } from '@/components/ui/button';
-import { Checkbox } from '@/components/ui/checkbox';
 import { Input } from '@/components/ui/input';
 import { Label } from '@/components/ui/label';
+import { RadioGroup, RadioGroupItem } from '@/components/ui/radio-group';
 import {
   useAttendanceUsers,
   useMarkAttendanceLeave,
 } from '@/hooks/use-daily-work';
+import { leaveFlagsFromType, type LeaveType } from '@/utils/business-date';
 
 interface MarkLeaveModalProps {
   open: boolean;
@@ -51,9 +52,7 @@ export default function MarkLeaveModal({
 
   const [userId, setUserId] = useState<string>('');
   const [businessDate, setBusinessDate] = useState(defaultDate);
-  const [isHalfLeave, setIsHalfLeave] = useState(false);
-  const [isSickLeave, setIsSickLeave] = useState(false);
-  const [isOtherLeave, setIsOtherLeave] = useState(false);
+  const [leaveType, setLeaveType] = useState<Exclude<LeaveType, 'none'> | ''>('');
   const [leaveNote, setLeaveNote] = useState('');
 
   const handleSubmit = async (e: React.FormEvent) => {
@@ -62,8 +61,8 @@ export default function MarkLeaveModal({
       toast.error('Please select a user.');
       return;
     }
-    if (!isHalfLeave && !isSickLeave && !isOtherLeave) {
-      toast.error('Select at least one leave option.');
+    if (!leaveType) {
+      toast.error('Select a leave option.');
       return;
     }
 
@@ -71,15 +70,11 @@ export default function MarkLeaveModal({
       await markLeave.mutateAsync({
         userId: Number(userId),
         businessDate,
-        isHalfLeave,
-        isSickLeave,
-        isOtherLeave,
+        ...leaveFlagsFromType(leaveType),
         leaveNote: leaveNote.trim() || null,
       });
       toast.success('Leave recorded.');
-      setIsHalfLeave(false);
-      setIsSickLeave(false);
-      setIsOtherLeave(false);
+      setLeaveType('');
       setLeaveNote('');
       onOpenChange(false);
     } catch (err) {
@@ -118,29 +113,26 @@ export default function MarkLeaveModal({
         />
       </div>
 
-      <div className='grid grid-cols-1 gap-2 sm:grid-cols-3'>
-        <label className='flex min-h-[44px] items-center gap-2 rounded-md border px-3 cursor-pointer'>
-          <Checkbox
-            checked={isHalfLeave}
-            onCheckedChange={(v) => setIsHalfLeave(Boolean(v))}
-          />
-          <span className='text-sm'>Half Leave (4h)</span>
-        </label>
-        <label className='flex min-h-[44px] items-center gap-2 rounded-md border px-3 cursor-pointer'>
-          <Checkbox
-            checked={isSickLeave}
-            onCheckedChange={(v) => setIsSickLeave(Boolean(v))}
-          />
-          <span className='text-sm'>Sick Leave</span>
-        </label>
-        <label className='flex min-h-[44px] items-center gap-2 rounded-md border px-3 cursor-pointer'>
-          <Checkbox
-            checked={isOtherLeave}
-            onCheckedChange={(v) => setIsOtherLeave(Boolean(v))}
-          />
-          <span className='text-sm'>Other Leave</span>
-        </label>
-      </div>
+      <RadioGroup
+        value={leaveType}
+        onValueChange={(v) => setLeaveType(v as Exclude<LeaveType, 'none'>)}
+        className='grid grid-cols-1 gap-2 sm:grid-cols-3'
+      >
+        {[
+          { value: 'half', label: 'Half Leave (4h)' },
+          { value: 'sick', label: 'Sick Leave' },
+          { value: 'other', label: 'Other Leave' },
+        ].map((opt) => (
+          <label
+            key={opt.value}
+            htmlFor={`mark-leave-${opt.value}`}
+            className='flex min-h-[44px] items-center gap-2 rounded-md border px-3 cursor-pointer'
+          >
+            <RadioGroupItem id={`mark-leave-${opt.value}`} value={opt.value} />
+            <span className='text-sm'>{opt.label}</span>
+          </label>
+        ))}
+      </RadioGroup>
 
       <div className='space-y-1.5'>
         <Label htmlFor='mark-leave-note'>Reason / Note (optional)</Label>
@@ -185,7 +177,7 @@ export default function MarkLeaveModal({
 
   return (
     <Dialog open={open} onOpenChange={onOpenChange}>
-      <DialogContent className='sm:max-w-md'>
+      <DialogContent className='sm:max-w-lg'>
         <DialogHeader>
           <DialogTitle>Mark Leave</DialogTitle>
           <DialogDescription>

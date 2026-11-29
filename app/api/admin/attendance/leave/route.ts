@@ -9,7 +9,7 @@ import {
   serializeDailyUpdate,
 } from '@/lib/daily-update-service';
 import { markAttendanceLeaveSchema } from '@/lib/validations/daily-update';
-import { parseBusinessDateToUtcDate } from '@/utils/business-date';
+import { MAX_DAILY_HOURS, parseBusinessDateToUtcDate } from '@/utils/business-date';
 
 export async function GET() {
   try {
@@ -61,6 +61,19 @@ export async function POST(req: NextRequest) {
 
       if (!targetUser) {
         throw new ApiHttpError(404, 'NOT_FOUND', 'Active user not found.');
+      }
+
+      const existing = await tx.dailyUpdate.findUnique({
+        where: { userId_businessDate: { userId, businessDate: bizDateUtc } },
+        select: { totalHours: true },
+      });
+
+      if (existing && Number(existing.totalHours) >= MAX_DAILY_HOURS) {
+        throw new ApiHttpError(
+          409,
+          'FULL_HOURS_LOGGED',
+          `Leave cannot be marked when ${MAX_DAILY_HOURS} hours are already logged.`
+        );
       }
 
       const row = await tx.dailyUpdate.upsert({

@@ -2,10 +2,11 @@ export const DEFAULT_OFFICE_TZ =
   process.env.NEXT_PUBLIC_OFFICE_TIMEZONE || 'Asia/Dhaka';
 
 export const OFFICE_CUTOFF_MINUTES = 120; // 02:00 AM inclusive belongs to previous business day
+export const OFFICE_START_MINUTES = 18 * 60; // 06:00 PM inclusive starts current business day
 export const MAX_DAILY_HOURS = 8;
 export const HOUR_STEP = 0.5;
 export const MAX_ENTRIES_PER_SUBMISSION = 16; // 8h / 0.5h min increment
-export const MAX_SUBMISSIONS_PER_DAY = 2;
+export const MAX_SUBMISSIONS_PER_DAY = 1;
 export const MAX_EDITS_PER_DAY = 2;
 export const MONTHLY_TARGET_HOURS = 176;
 
@@ -20,7 +21,7 @@ export function roundHours(value: number): number {
 export function getBusinessDate(
   now: Date = new Date(),
   timeZone: string = DEFAULT_OFFICE_TZ
-): { businessDate: string; month: string } {
+): { businessDate: string; month: string; isWindowOpen: boolean } {
   const parts = new Intl.DateTimeFormat('en-CA', {
     timeZone,
     year: 'numeric',
@@ -39,8 +40,11 @@ export function getBusinessDate(
   let day = getNum('day');
   const hour = getNum('hour') % 24;
   const minute = getNum('minute');
+  const minuteOfDay = hour * 60 + minute;
+  const isWindowOpen =
+    minuteOfDay <= OFFICE_CUTOFF_MINUTES || minuteOfDay >= OFFICE_START_MINUTES;
 
-  if (hour * 60 + minute <= OFFICE_CUTOFF_MINUTES) {
+  if (minuteOfDay <= OFFICE_CUTOFF_MINUTES) {
     const prev = new Date(Date.UTC(year, month - 1, day - 1));
     year = prev.getUTCFullYear();
     month = prev.getUTCMonth() + 1;
@@ -50,7 +54,7 @@ export function getBusinessDate(
   const mm = String(month).padStart(2, '0');
   const dd = String(day).padStart(2, '0');
   const businessDate = `${year}-${mm}-${dd}`;
-  return { businessDate, month: `${year}-${mm}` };
+  return { businessDate, month: `${year}-${mm}`, isWindowOpen };
 }
 
 export function parseBusinessDateToUtcDate(businessDate: string): Date {
@@ -90,6 +94,12 @@ export function shiftBusinessDate(businessDate: string, deltaDays: number): stri
   return formatBusinessDate(shifted);
 }
 
+export function formatOfficeWindowRange(businessDate: string): string {
+  const start = formatDisplayBusinessDate(businessDate);
+  const end = formatDisplayBusinessDate(shiftBusinessDate(businessDate, 1));
+  return `${start}, 6:00 PM – ${end}, 2:00 AM (${DEFAULT_OFFICE_TZ})`;
+}
+
 export function getMonthDateBounds(month: string): {
   startDate: Date;
   endDate: Date;
@@ -98,6 +108,27 @@ export function getMonthDateBounds(month: string): {
   return {
     startDate: new Date(Date.UTC(y, m - 1, 1)),
     endDate: new Date(Date.UTC(y, m, 0)),
+  };
+}
+
+export type LeaveType = 'none' | 'half' | 'sick' | 'other';
+
+export function leaveTypeFromFlags(flags: {
+  isHalfLeave: boolean;
+  isSickLeave: boolean;
+  isOtherLeave: boolean;
+}): LeaveType {
+  if (flags.isSickLeave) return 'sick';
+  if (flags.isOtherLeave) return 'other';
+  if (flags.isHalfLeave) return 'half';
+  return 'none';
+}
+
+export function leaveFlagsFromType(type: LeaveType) {
+  return {
+    isHalfLeave: type === 'half',
+    isSickLeave: type === 'sick',
+    isOtherLeave: type === 'other',
   };
 }
 

@@ -44,6 +44,7 @@ import {
 import {
   formatDisplayBusinessDate,
   formatOfficeDateTime,
+  formatOfficeWindowRange,
   HOUR_STEP,
   MAX_DAILY_HOURS,
   MAX_EDITS_PER_DAY,
@@ -78,6 +79,7 @@ export default function DailyWorkForm() {
 
   const serverUpdate = data?.update ?? null;
   const businessDate = data?.businessDate ?? '';
+  const isWindowOpen = data?.isWindowOpen ?? false;
   const submissionsUsed = data?.submissionsUsed ?? 0;
   const editsUsed = data?.editsUsed ?? 0;
   const serverHoursUsed = data?.hoursUsed ?? 0;
@@ -248,7 +250,10 @@ export default function DailyWorkForm() {
       setEntries([emptyEntry()]);
       setErrors([{}]);
     } catch (err) {
-      if (err instanceof FetchApiError && err.code === 'BUSINESS_DATE_CHANGED') {
+      if (
+        err instanceof FetchApiError &&
+        (err.code === 'BUSINESS_DATE_CHANGED' || err.code === 'WINDOW_CLOSED')
+      ) {
         toast.error(err.message);
         queryClient.invalidateQueries({ queryKey: ['daily-work-today'] });
         return;
@@ -283,23 +288,25 @@ export default function DailyWorkForm() {
   return (
     <div className='mx-auto w-full max-w-3xl space-y-4 pb-24 md:pb-6'>
       {/* Subtle office date banner */}
-      <div className='flex flex-col gap-2 rounded-lg border bg-card p-4 sm:flex-row sm:items-center sm:justify-between'>
-        <div className='flex items-start gap-3'>
+      <div className='flex flex-col gap-3 rounded-lg border bg-card p-4 sm:flex-row sm:items-center sm:justify-between'>
+        <div className='flex items-start gap-3 min-w-0'>
           <CalendarClock className='mt-0.5 h-5 w-5 shrink-0 text-primary' />
-          <div>
+          <div className='space-y-1 min-w-0'>
             <p className='text-sm font-medium'>
               Logging for {formatDisplayBusinessDate(businessDate)} (office day)
             </p>
             <p className='text-xs text-muted-foreground'>
-              Office window: 6:00 PM – 2:00 AM (Asia/Dhaka). Submissions:{' '}
-              {submissionsUsed}/{MAX_SUBMISSIONS_PER_DAY} · Edits: {editsUsed}/
-              {MAX_EDITS_PER_DAY}
+              Office window: {formatOfficeWindowRange(businessDate)}
+            </p>
+            <p className='text-xs text-muted-foreground'>
+              Submissions: {submissionsUsed}/{MAX_SUBMISSIONS_PER_DAY} · Edits:{' '}
+              {editsUsed}/{MAX_EDITS_PER_DAY}
             </p>
           </div>
         </div>
         <Badge
           variant={projectedTotalHours >= MAX_DAILY_HOURS ? 'default' : 'secondary'}
-          className='w-fit px-3 py-1 text-xs'
+          className='w-fit shrink-0 whitespace-nowrap px-3 py-1 text-xs'
         >
           {projectedTotalHours} / {MAX_DAILY_HOURS} hrs used
         </Badge>
@@ -333,7 +340,9 @@ export default function DailyWorkForm() {
                       <CheckCircle2 className='h-4 w-4 text-emerald-600' />
                       <div>
                         <span className='text-sm font-medium'>
-                          Submission #{slot} ({slotHours} hrs)
+                          {slot === 1
+                            ? `Work Log (${slotHours} hrs)`
+                            : `Submission #${slot} (${slotHours} hrs)`}
                         </span>
                         {items[0]?.createdAt && (
                           <p className='text-xs text-muted-foreground'>
@@ -342,7 +351,7 @@ export default function DailyWorkForm() {
                         )}
                       </div>
                     </div>
-                    {!isEditLimitReached && (
+                    {isWindowOpen && !isEditLimitReached && (
                       <Button
                         type='button'
                         variant='outline'
@@ -381,7 +390,14 @@ export default function DailyWorkForm() {
       )}
 
       {/* Daily Work Form */}
-      {isDailyLimitReached ? (
+      {!isWindowOpen ? (
+        <Card>
+          <CardContent className='py-6 text-center text-sm text-muted-foreground'>
+            Office window is closed. Work logs can be submitted and edited during{' '}
+            {formatOfficeWindowRange(businessDate)}.
+          </CardContent>
+        </Card>
+      ) : isDailyLimitReached ? (
         <Card>
           <CardContent className='py-6 text-center text-sm text-muted-foreground'>
             You have reached the daily submission limit.
@@ -394,8 +410,8 @@ export default function DailyWorkForm() {
               <div>
                 <CardTitle className='text-base'>
                   {editingSlot !== null
-                    ? `Edit Submission #${editingSlot}`
-                    : `Daily Work Update (Submission #${submissionsUsed + 1})`}
+                    ? 'Edit Daily Work Update'
+                    : 'Daily Work Update'}
                 </CardTitle>
                 <p className='mt-1 text-xs text-muted-foreground'>
                   Add one or more work items. Total day hours must not exceed{' '}

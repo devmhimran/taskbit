@@ -9,7 +9,7 @@ import {
   serializeDailyUpdate,
 } from '@/lib/daily-update-service';
 import { updateAttendanceLeaveSchema } from '@/lib/validations/daily-update';
-import { formatBusinessDate } from '@/utils/business-date';
+import { formatBusinessDate, MAX_DAILY_HOURS } from '@/utils/business-date';
 
 export async function PATCH(
   req: NextRequest,
@@ -37,11 +37,23 @@ export async function PATCH(
     const updated = await prisma.$transaction(async (tx) => {
       const existing = await tx.dailyUpdate.findUnique({
         where: { id },
-        select: { id: true, userId: true, businessDate: true },
+        select: { id: true, userId: true, businessDate: true, totalHours: true },
       });
 
       if (!existing) {
         throw new ApiHttpError(404, 'NOT_FOUND', 'Attendance record not found.');
+      }
+
+      const hasLeaveFlag =
+        parsed.data.isHalfLeave ||
+        parsed.data.isSickLeave ||
+        parsed.data.isOtherLeave;
+      if (Number(existing.totalHours) >= MAX_DAILY_HOURS && hasLeaveFlag) {
+        throw new ApiHttpError(
+          409,
+          'FULL_HOURS_LOGGED',
+          `Leave flags cannot be set when ${MAX_DAILY_HOURS} hours are already logged.`
+        );
       }
 
       const row = await tx.dailyUpdate.update({
