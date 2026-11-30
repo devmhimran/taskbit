@@ -34,18 +34,6 @@ services:
     depends_on:
       - db
 
-  studio:
-    build:
-      context: .
-      dockerfile: Dockerfile
-    command: sh -c "yarn prisma generate && yarn prisma studio"
-    ports:
-      - '5555:5555'
-    environment:
-      - DATABASE_URL=${DOCKER_DATABASE_URL:-postgresql://${POSTGRES_USER:-myuser}:${POSTGRES_PASSWORD:-mypassword}@db:5432/${POSTGRES_DB:-mydb}}
-    depends_on:
-      - db
-
   db:
     image: postgres:latest
     restart: always
