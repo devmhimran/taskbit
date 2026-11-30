@@ -8,6 +8,8 @@ import {
   Banknote,
   LayoutDashboard,
   StickyNote,
+  Clock,
+  CalendarDays,
 } from 'lucide-react';
 import { useEffect, useState } from 'react';
 import Link from 'next/link';
@@ -96,6 +98,16 @@ const adminMenuItems = [
     url: '/dashboard/correction-lists',
     icon: CheckSquare,
   },
+  {
+    title: 'Attendance',
+    url: '/dashboard/attendance',
+    icon: Clock,
+  },
+  {
+    title: 'Monthly Summary',
+    url: '/dashboard/monthly-summary',
+    icon: CalendarDays,
+  },
 ];
 
 const userMenuItems = [
@@ -103,6 +115,11 @@ const userMenuItems = [
     title: 'Agenda Board',
     url: '/dashboard/agenda',
     icon: StickyNote,
+  },
+  {
+    title: 'Daily Work',
+    url: '/dashboard/daily-work',
+    icon: Clock,
   },
   {
     title: 'My Tasks',
@@ -129,6 +146,21 @@ const coAdminMenuItems = [
     title: 'Agenda Board',
     url: '/dashboard/agenda',
     icon: StickyNote,
+  },
+  {
+    title: 'Daily Work',
+    url: '/dashboard/daily-work',
+    icon: Clock,
+  },
+  {
+    title: 'Attendance',
+    url: '/dashboard/attendance',
+    icon: Clock,
+  },
+  {
+    title: 'Monthly Summary',
+    url: '/dashboard/monthly-summary',
+    icon: CalendarDays,
   },
   {
     title: 'Tasks',

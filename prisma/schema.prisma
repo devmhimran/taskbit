@@ -38,6 +38,8 @@ model User {
   salaries        Salary[]  @relation("UserSalaries")
   assignedStickyNotes StickyNoteAssignment[] @relation("UserStickyNoteAssignments")
   createdStickyNotes  StickyNote[]           @relation("CreatedStickyNotes")
+  dailyUpdates        DailyUpdate[]          @relation("UserDailyUpdates")
+  monthlySummaries    MonthlyUserSummary[]   @relation("UserMonthlySummaries")
   isDeleted       Boolean   @default(false) @map("is_deleted")
 
   @@map("users")
@@ -338,6 +340,60 @@ model StickyNoteAssignment {
   @@unique([stickyNoteId, userId])
   @@index([userId])
   @@map("sticky_note_assignments")
+}
+
+model DailyUpdate {
+  id              Int      @id @default(autoincrement())
+  userId          Int      @map("user_id")
+  businessDate    DateTime @map("business_date") @db.Date
+  submissionCount Int      @default(1) @map("submission_count")
+  editCount       Int      @default(0) @map("edit_count")
+  totalHours      Decimal  @map("total_hours") @db.Decimal(4, 2)
+  isHalfLeave     Boolean  @default(false) @map("is_half_leave")
+  isSickLeave     Boolean  @default(false) @map("is_sick_leave")
+  isOtherLeave    Boolean  @default(false) @map("is_other_leave")
+  leaveNote       String?  @map("leave_note") @db.VarChar(250)
+  createdAt       DateTime @default(now()) @map("created_at")
+  updatedAt       DateTime @updatedAt @map("updated_at")
+
+  user    User               @relation("UserDailyUpdates", fields: [userId], references: [id], onDelete: Cascade)
+  entries DailyUpdateEntry[]
+
+  @@unique([userId, businessDate])
+  @@index([businessDate, userId])
+  @@map("daily_updates")
+}
+
+model DailyUpdateEntry {
+  id            Int      @id @default(autoincrement())
+  dailyUpdateId Int      @map("daily_update_id")
+  submissionNo  Int      @default(1) @map("submission_no")
+  title         String   @db.VarChar(200)
+  description   String?  @db.Text
+  hours         Decimal  @db.Decimal(4, 2)
+  createdAt     DateTime @default(now()) @map("created_at")
+  updatedAt     DateTime @updatedAt @map("updated_at")
+
+  dailyUpdate DailyUpdate @relation(fields: [dailyUpdateId], references: [id], onDelete: Cascade)
+
+  @@index([dailyUpdateId])
+  @@map("update_entries")
+}
+
+model MonthlyUserSummary {
+  userId          Int      @map("user_id")
+  month           String   @db.Char(7)
+  totalHours      Decimal  @map("total_hours") @db.Decimal(6, 2)
+  halfLeaveHours  Decimal  @default(0) @map("half_leave_hours") @db.Decimal(5, 2)
+  sickLeaveHours  Decimal  @default(0) @map("sick_leave_hours") @db.Decimal(5, 2)
+  otherLeaveHours Decimal  @default(0) @map("other_leave_hours") @db.Decimal(5, 2)
+  updatedAt       DateTime @updatedAt @map("updated_at")
+
+  user User @relation("UserMonthlySummaries", fields: [userId], references: [id], onDelete: Cascade)
+
+  @@id([userId, month])
+  @@index([month])
+  @@map("monthly_user_summary")
 }
 
 
